@@ -1,0 +1,183 @@
+@import "tailwindcss";
+
+/* NOTE: 自定义 dark variant：后台页面强制保持 light 模式 */
+@custom-variant dark (&:is(.dark *:not(.admin-mode):not(.admin-mode *)));
+
+/* ── 设计令牌 ──────────────────────────────────────────────────── */
+:root {
+  /* 浅色主题 (NYT B&W Style) */
+  --bg-base:       #FFFFFF;
+  --bg-surface:    #FFFFFF;
+  --bg-elevated:   #F7F7F7;
+  --border-subtle: #EBEBEB;
+  --border-muted:  #CCCCCC;
+  --text-primary:  #121212;
+  --text-secondary:#333333;
+  --text-muted:    #777777;
+  --text-inverse:  #FFFFFF;
+
+  /* 情绪信号（金融惯例：红涨绿跌，保持不变）*/
+  --bull-strong:   #DC2626;
+  --bull-weak:     #EF4444;
+  --bear-strong:   #16A34A;
+  --bear-weak:     #22C55E;
+  --hot:           #D97706;
+  --neutral:       #6B7280;
+
+  /* 强调色（改为纽约时报黑白灰风格） */
+  --accent:        #121212;
+  --accent-muted:  #F0F0F0;
+
+  --background: var(--bg-base);
+  --foreground: var(--text-primary);
+  
+  /* 纽约时报字体 */
+  --font-nyt-serif: Georgia, "Times New Roman", "Source Han Serif SC", "Noto Serif SC", SimSun, serif;
+  --font-nyt-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* ── 深色主题 (NYT Dark Style) ─────────────────────────────────── */
+:root.dark:not(:has(.admin-mode)) {
+  --bg-base:       #121212;
+  --bg-surface:    #121212;
+  --bg-elevated:   #1E1E1E;
+  --border-subtle: #333333;
+  --border-muted:  #555555;
+  --text-primary:  #F8F9FA;
+  --text-secondary:#CCCCCC;
+  --text-muted:    #999999;
+  --text-inverse:  #121212;
+
+  --bull-strong:   #F87171;
+  --bull-weak:     #FCA5A5;
+  --bear-strong:   #4ADE80;
+  --bear-weak:     #86EFAC;
+  --hot:           #FBBF24;
+  --neutral:       #6B7280;
+
+  /* 强调色（改为纽约时报黑白灰风格） */
+  --accent:        #FFFFFF;
+  --accent-muted:  #333333;
+
+  --background: var(--bg-base);
+  --foreground: var(--text-primary);
+}
+
+/* 后台面板强制浅色 */
+html.dark:has(.admin-mode) {
+  color-scheme: light !important;
+}
+
+/* ── 基础样式 ──────────────────────────────────────────────────── */
+body {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-family: var(--font-nyt-sans), -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body:has(.admin-mode) {
+  background: #F8FAFC;
+  color: #1E293B;
+}
+
+/* ── 工具类 ──────────────────────────────────────────────────────── */
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 20px);
+}
+
+/* 隐藏滚动条 */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* ── 自定义动画 ──────────────────────────────────────────────────── */
+@keyframes wave {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes pulse-bar {
+  0%   { opacity: 0.3; transform: scaleY(0.4); }
+  100% { opacity: 1;   transform: scaleY(1); }
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200px 0; }
+  100% { background-position: calc(200px + 100%) 0; }
+}
+
+/* 情绪标签专用样式 */
+.sentiment-bull-strong {
+  background: rgba(220, 38, 38, 0.08);
+  color: var(--bull-strong);
+  border: 1px solid rgba(220, 38, 38, 0.2);
+}
+.dark .sentiment-bull-strong {
+  background: rgba(248, 113, 113, 0.08);
+  color: var(--bull-strong);
+  border-color: rgba(248, 113, 113, 0.2);
+}
+.sentiment-bull-weak {
+  background: rgba(239, 68, 68, 0.06);
+  color: var(--bull-weak);
+  border: 1px solid rgba(239, 68, 68, 0.15);
+}
+.dark .sentiment-bull-weak {
+  background: rgba(252, 165, 165, 0.06);
+  color: var(--bull-weak);
+  border-color: rgba(252, 165, 165, 0.15);
+}
+.sentiment-bear-strong {
+  background: rgba(22, 163, 74, 0.08);
+  color: var(--bear-strong);
+  border: 1px solid rgba(22, 163, 74, 0.2);
+}
+.dark .sentiment-bear-strong {
+  background: rgba(74, 222, 128, 0.08);
+  color: var(--bear-strong);
+  border-color: rgba(74, 222, 128, 0.2);
+}
+.sentiment-bear-weak {
+  background: rgba(34, 197, 94, 0.06);
+  color: var(--bear-weak);
+  border: 1px solid rgba(34, 197, 94, 0.15);
+}
+.dark .sentiment-bear-weak {
+  background: rgba(134, 239, 172, 0.06);
+  color: var(--bear-weak);
+  border-color: rgba(134, 239, 172, 0.15);
+}
+.sentiment-hot {
+  background: rgba(217, 119, 6, 0.08);
+  color: var(--hot);
+  border: 1px solid rgba(217, 119, 6, 0.2);
+}
+.dark .sentiment-hot {
+  background: rgba(251, 191, 36, 0.08);
+  color: var(--hot);
+  border-color: rgba(251, 191, 36, 0.2);
+}
+.sentiment-neutral {
+  background: rgba(107, 114, 128, 0.06);
+  color: var(--neutral);
+  border: 1px solid rgba(107, 114, 128, 0.15);
+}
+
+/* ── 深色模式 header 背景 ──────────────────────────────────────── */
+.dark header.sticky {
+  background: rgba(20, 23, 32, 0.92) !important;
+}
+
+/* ── 深色模式下文本二级对比度修正 ──────────────────────────────── */
+:root.dark:not(:has(.admin-mode)) {
+  --text-secondary: #A0AAB8;
+  --text-muted:     #5C6880;
+}

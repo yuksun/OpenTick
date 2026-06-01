@@ -1,0 +1,41 @@
+{
+  "name": "OpenTick",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"next dev\" \"npm run worker\" \"npm run worker_brief\"",
+    "build": "next build",
+    "start": "concurrently \"next start\" \"npm run worker\" \"npm run worker_brief\"",
+    "lint": "eslint",
+    "worker": "npx tsx src/worker/sync.ts",
+    "worker_brief": "npx tsx src/worker/brief_worker.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.4.1",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.1.0",
+    "https-proxy-agent": "^9.0.0",
+    "lucide-react": "^1.7.0",
+    "mysql2": "^3.20.0",
+    "next": "16.2.1",
+    "next-themes": "^0.4.6",
+    "node-fetch": "^2.7.0",
+    "openai": "^6.33.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "tailwind-merge": "^3.5.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "concurrently": "^9.2.1",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.1",
+    "prisma": "^6.4.1",
+    "tailwindcss": "^4",
+    "tsx": "^4.21.0",
+    "typescript": "^5"
+  }
+}

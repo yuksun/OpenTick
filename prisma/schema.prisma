@@ -1,0 +1,231 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int            @id @default(autoincrement())
+  openId        String         @unique
+  name          String?
+  avatar        String?
+  phone         String?
+  isVIP         Boolean        @default(false)
+  vipExpireAt   DateTime?
+  /// 首次登录方式：wechat | phone
+  loginType     String?
+  /// 手机号是否经过短信验证码验证
+  phoneVerified Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  /// 累计付款金额
+  paymentAmount Float          @default(0)
+  /// 付款次数 (0=未付费, 1=首次付费, >1=续费)
+  paymentCount  Int            @default(0)
+  /// 最后一次付款时间
+  paymentTime   DateTime?
+  subscriptions Subscription[]
+  briefs        MarketBrief[]
+  aiFeedbacks   AiFeedback[]
+}
+
+/// 短信验证码临时表（5分钟有效，用后标记 used）
+model SmsCode {
+  id        Int      @id @default(autoincrement())
+  phone     String
+  code      String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([phone, createdAt(sort: Desc)])
+}
+
+/// 微信扫码登录状态追踪（替代 Redis，轮询确认）
+model WechatState {
+  state     String   @id
+  userId    Int?
+  confirmed Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Subscription {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  type      String
+  targetId  String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, type, targetId])
+}
+
+model News {
+  id               Int      @id @default(autoincrement())
+  originalSid      String   @unique
+  url              String?
+  title            String
+  siteName         String?
+  sourceName       String?
+  publishTime      DateTime
+  content          String?
+  sentimentScore   Float?
+  impact           String?
+  isHot            Boolean  @default(false)
+  matchedStocks    String   @default("[]")
+  matchedIndustry  String   @default("[]")
+  createdAt        DateTime @default(now())
+  aiModel          String?
+  reasoning        String?
+  /// 各实体独立情感判定，JSON 格式：{"特斯拉":{"impact":"利空","score":-0.6,"reasoning":"..."}}
+  /// NOTE: 默认空对象兼容旧数据；前端按用户关注实体名取对应判定展示
+  entitySentiments String   @default("{}")
+  /// 文章来源的 MySQL 信源库标签名（对应 source_dbs_json 中的 name 字段）
+  sourceDb         String?
+
+  @@index([publishTime(sort: Desc)])
+  @@index([impact])
+  @@index([aiModel])
+
+  feedbacks        AiFeedback[]
+}
+
+/// 行业/板块实体节点
+model Industry {
+  id           Int                @id @default(autoincrement())
+  name         String             @unique
+  description  String?
+  relatedTerms String             @default("[]")
+  excludeTerms String             @default("[]")
+  createdAt    DateTime           @default(now())
+  parents      IndustryRelation[] @relation("ChildIndustry")
+  children     IndustryRelation[] @relation("ParentIndustry")
+  keywords     Keyword[]
+  stocks       StockIndustry[]
+}
+
+/// 行业层级关联表（多对多自引用）
+model IndustryRelation {
+  parentId Int
+  childId  Int
+  child    Industry @relation("ChildIndustry", fields: [childId], references: [id], onDelete: Cascade)
+  parent   Industry @relation("ParentIndustry", fields: [parentId], references: [id], onDelete: Cascade)
+
+  @@id([parentId, childId])
+}
+
+/// 股票/公司实体节点
+model Stock {
+  id            Int             @id @default(autoincrement())
+  name          String          @unique
+  market        String?
+  ticker        String?
+  corpName      String?
+  keyPersons    String          @default("[]")
+  brandProducts String          @default("[]")
+  relatedTerms  String          @default("[]")
+  excludeTerms  String          @default("[]")
+  requireTerms  String          @default("[]")
+  requireMode   Boolean         @default(false)
+  createdAt     DateTime        @default(now())
+  keywords      Keyword[]
+  industries    StockIndustry[]
+}
+
+/// 股票-行业 多对多关联表
+model StockIndustry {
+  stockId    Int
+  industryId Int
+  industry   Industry @relation(fields: [industryId], references: [id], onDelete: Cascade)
+  stock      Stock    @relation(fields: [stockId], references: [id], onDelete: Cascade)
+
+  @@id([stockId, industryId])
+}
+
+/// 触发词（叶节点）：用于正文全文匹配
+/// 命中后向上追溯所属实体（Stock 或 Industry）
+model Keyword {
+  id         Int       @id @default(autoincrement())
+  name       String    @unique
+  kwType     String
+  stockId    Int?
+  industryId Int?
+  createdAt  DateTime  @default(now())
+  industry   Industry? @relation(fields: [industryId], references: [id], onDelete: Cascade)
+  stock      Stock?    @relation(fields: [stockId], references: [id], onDelete: Cascade)
+}
+
+model Setting {
+  id        String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+/// 市场简报：基于用户关注的股票/行业，由专属 AI 定期综合分析生成
+/// briefType: hourly（每小时简报）| daily（晚间日报）
+/// NOTE: stocks/industries 以 JSON 数组存储，记录本次纳入分析的标的
+model MarketBrief {
+  id          Int      @id @default(autoincrement())
+  userId      Int      /// 关联用户
+  briefType   String   /// "hourly" | "daily"
+  stocks      String   @default("[]")   /// 关联股票 JSON 数组
+  industries  String   @default("[]")   /// 关联行业 JSON 数组
+  summary     String   /// AI 综合分析摘要正文
+  risks       String   @default("[]")   /// 风险提示 JSON 字符串数组
+  suggestions String   @default("[]")   /// 操作建议 JSON 字符串数组
+  sentiment   String   @default("neutral") /// overall: bullish | bearish | neutral
+  aiModel     String?  /// 生成简报使用的 AI 模型名称
+  periodStart DateTime /// 分析覆盖的时间段起点
+  periodEnd   DateTime /// 分析覆盖的时间段终点
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, briefType, createdAt])
+}
+
+/// 通知公告：由管理员发布，所有用户可见
+/// isPublished: 草稿（false）或已发布（true）
+model Announcement {
+  id          Int      @id @default(autoincrement())
+  title       String
+  content     String
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// 广告：混合在信息流中展示
+model Advertisement {
+  id               Int      @id @default(autoincrement())
+  title            String
+  content          String?  /// 图文广告的说明文字
+  mediaUrl         String   /// 图片、动画(gif/lottie) 或 视频的 URL
+  mediaType        String   /// "image" | "animation" | "video"
+  linkUrl          String?  /// 点击跳转链接
+  targetStocks     String   @default("[]") /// 目标股票 JSON 数组
+  targetIndustries String   @default("[]") /// 目标行业 JSON 数组
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+/// 用户对 AI 判定结果的反馈
+model AiFeedback {
+  id        Int      @id @default(autoincrement())
+  newsId    Int
+  userId    Int?
+  reason    String?
+  createdAt DateTime @default(now())
+
+  news      News     @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([newsId])
+  @@index([userId])
+}
+
